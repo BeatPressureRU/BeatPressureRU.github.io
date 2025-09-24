@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>บันทึกความดันโลหิต</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap');
+    body{font-family:'Sarabun',sans-serif}
+    .scroll-smooth{scroll-behavior:smooth}
+  </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen scroll-smooth">
+  <div class="container mx-auto px-4 py-8 max-w-4xl">
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <h1 class="text-4xl font-bold text-gray-800 mb-2">📊 บันทึกความดันโลหิต</h1>
+      <p class="text-gray-600">ติดตามสุขภาพหัวใจของคุณทุกวัน (เก็บประวัติ 30 วัน)</p>
+    </div>
+
+    <!-- Quick Stats -->
+    <div id="statsBar" class="hidden grid md:grid-cols-3 gap-4 mb-8">
+      <div class="bg-white rounded-2xl shadow p-4">
+        <div class="text-sm text-gray-500">ค่าเฉลี่ย 7 วัน (mmHg)</div>
+        <div id="avg7d" class="text-2xl font-semibold text-gray-800">–</div>
+      </div>
+      <div class="bg-white rounded-2xl shadow p-4">
+        <div class="text-sm text-gray-500">แนวโน้ม</div>
+        <div id="trendTxt" class="text-2xl font-semibold">–</div>
+      </div>
+      <div class="bg-white rounded-2xl shadow p-4">
+        <div class="text-sm text-gray-500">จำนวนครั้งใน 30 วัน</div>
+        <div id="count30" class="text-2xl font-semibold text-gray-800">0</div>
+      </div>
+    </div>
+
+    <!-- Input Form -->
+    <div class="bg-white rounded-2xl shadow-xl p-6 mb-8">
+      <h2 class="text-2xl font-semibold text-gray-800 mb-6 flex items-center">
+        <span class="mr-2">🩺</span> บันทึกค่าความดันโลหิต
+      </h2>
+      <form id="bpForm" class="space-y-6">
+        <div class="grid md:grid-cols-2 gap-6">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">ความดันซิสโตลิก (บน)</label>
+            <input type="number" id="systolic" inputmode="numeric" placeholder="เช่น 120"
+              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg">
+            <span class="text-sm text-gray-500">mmHg</span>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">ความดันไดแอสโตลิก (ล่าง)</label>
+            <input type="number" id="diastolic" inputmode="numeric" placeholder="เช่น 80"
+              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg">
+            <span class="text-sm text-gray-500">mmHg</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">อัตราการเต้นของหัวใจ (ไม่บังคับ)</label>
+          <input type="number" id="pulse" inputmode="numeric" placeholder="เช่น 72"
+            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg">
+          <span class="text-sm text-gray-500">ครั้งต่อนาที</span>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">หมายเหตุ (ไม่บังคับ)</label>
+          <textarea id="notes" placeholder="เช่น หลังออกกำลังกาย, เครียด, ก่อนนอน"
+            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+            rows="3"></textarea>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+          <button type="submit"
+            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-200 text-lg">
+            💾 บันทึกข้อมูล
+          </button>
+          <button type="button" id="exportBtn"
+            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-200 text-lg">
+            ⬇️ ส่งออก CSV
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Current Reading -->
+    <div id="currentReading" class="hidden bg-white rounded-2xl shadow-xl p-6 mb-8">
+      <h3 class="text-xl font-semibold mb-4">📋 ผลการวัดล่าสุด</h3>
+      <div id="readingDisplay" class="space-y-4"></div>
+    </div>
+
+    <!-- History -->
+    <div class="bg-white rounded-2xl shadow-xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-xl font-semibold text-gray-800 flex items-center">
+          <span class="mr-2">📝</span> ประวัติ 30 วันล่าสุด
+        </h3>
+        <button id="clearAllBtn" class="text-sm text-red-600 hover:underline">ลบทั้งหมด</button>
+      </div>
+      <div id="sparkline" class="mb-4"></div>
+      <div id="historyList" class="space-y-3 max-h-96 overflow-y-auto">
+        <p class="text-gray-500 text-center py-8">ยังไม่มีข้อมูล</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LOCALE = 'th-TH';
+    const STORAGE_KEY = 'bpReadings_v2'; // เวอร์ชันใหม่
+
+    class BloodPressureTracker {
+      constructor() {
+        this.readings = this.loadReadings();
+        this.bindEvents();
+        this.refreshUI();
+      }
+
+      // ========== Storage ==========
+      loadReadings() {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        let arr = raw ? JSON.parse(raw) : [];
+        // เก็บเฉพาะ 30 วันล่าสุด
+        const cutoff = this._daysAgo(30);
+        arr = arr.filter(r => new Date(r.date) >= cutoff);
+        // เรียงใหม่ล่าสุดก่อน
+        arr.sort((a, b) => new Date(b.date) - new Date(a.date));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+        return arr;
+      }
+
+      saveReadings() {
+        const cutoff = this._daysAgo(30);
+        this.readings = this.readings.filter(r => new Date(r.date) >= cutoff);
+        this.readings.sort((a, b) => new Date(b.date) - new Date(a.date));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.readings));
+      }
+
+      // ========== Events ==========
+      bindEvents() {
+        document.getElementById('bpForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          this.addReading();
+        });
+        document.getElementById('exportBtn').addEventListener('click', () => this.exportCSV());
+        document.getElementById('clearAllBtn').addEventListener('click', () => this.clearAll());
+      }
+
+      // ========== Core ==========
+      addReading() {
+        const s = parseInt(document.getElementById('systolic').value);
+        const d = parseInt(document.getElementById('diastolic').value);
+        const pRaw = document.getElementById('pulse').value;
+        const notes = document.getElementById('notes').value.trim();
+
+        if (!Number.isFinite(s) || !Number.isFinite(d)) {
+          alert('กรุณากรอกค่าความดันโลหิตให้ครบถ้วน');
+          return;
+        }
+
+        // ช่วงสมเหตุสมผล (กันพิมพ์ผิด)
+        if (s < 60 || s > 260 || d < 40 || d > 150) {
+          alert('ค่าความดันอยู่นอกช่วงปกติ กรุณาตรวจสอบอีกครั้ง');
+          return;
+        }
+
+        const cat = this.categorizeReading(s, d);
+        const noteIsolated = (s >= 140 && d < 90) ? ' (ตัวบนสูง)' : '';
+
+        const reading = {
+          id: Date.now(),
+          date: new Date().toISOString(),
+          systolic: s,
+          diastolic: d,
+          pulse: pRaw ? parseInt(pRaw) : null,
+          notes,
+          category: { ...cat, name: cat.name + noteIsolated }
+        };
+
+        this.readings.unshift(reading);
+        this.saveReadings();
+
+        // รีเซ็ตฟอร์ม
+        document.getElementById('bpForm').reset();
+        this.refreshUI(true);
+        // เลื่อนไปดูผลล่าสุด
+        document.getElementById('currentReading').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      // เกณฑ์ตามสเปค: ปกติ <120 และ <80; สูงกว่าปกติ 120–129 และ <80;
+      // ระดับ 1: 130–139 หรือ 80–89; ระดับ 2: 140–179 หรือ 90–109; วิกฤต: ≥180 หรือ ≥110
+      categorizeReading(s, d) {
+        if (s >= 180 || d >= 110) {
+          return { level: 'crisis', name: 'วิกฤต', color: 'text-red-800', bg: 'bg-red-100', badge: 'border-red-500' };
+        } else if ((s >= 140 && s <= 179) || (d >= 90 && d <= 109)) {
+          return { level: 'stage2', name: 'ความดันสูง ระดับ 2', color: 'text-red-600', bg: 'bg-red-50', badge: 'border-red-400' };
+        } else if ((s >= 130 && s <= 139) || (d >= 80 && d <= 89)) {
+          return { level: 'stage1', name: 'ความดันสูง ระดับ 1', color: 'text-orange-600', bg: 'bg-orange-50', badge: 'border-orange-400' };
+        } else if ((s >= 120 && s <= 129) && d < 80) {
+          return { level: 'elevated', name: 'สูงกว่าปกติ', color: 'text-yellow-600', bg: 'bg-yellow-50', badge: 'border-yellow-400' };
+        } else if (s < 120 && d < 80) {
+          return { level: 'normal', name: 'ปกติ', color: 'text-green-600', bg: 'bg-green-50', badge: 'border-green-400' };
+        } else {
+          // กรณีอื่นๆ ที่ไม่เข้าเกณฑ์ด้านบน (เช่น ต่ำกว่าปกติ)
+          return { level: 'other', name: 'ต้องตรวจสอบ', color: 'text-blue-700', bg: 'bg-blue-50', badge: 'border-blue-400' };
+        }
+      }
+
+      getAdvice(category) {
+        const map = {
+          normal: '✅ ปกติ: รักษาพฤติกรรมสุขภาพที่ดี ต่อเนื่องออกกำลังกาย ลดเค็ม พักผ่อนเพียงพอ',
+          elevated: '⚠️ สูงกว่าปกติ: ลดโซเดียม ควบคุมน้ำหนัก เพิ่มการเคลื่อนไหว ตรวจซ้ำสม่ำเสมอ',
+          stage1: '🔶 ระดับ 1: ปรึกษาแพทย์เพื่อปรับพฤติกรรม/พิจารณาใช้ยา ตามความเสี่ยงรวม',
+          stage2: '🔴 ระดับ 2: ควรพบแพทย์โดยเร็วเพื่อตรวจและวางแผนการรักษา',
+          crisis: '🚨 วิกฤต: รีบพบแพทย์/ฉุกเฉินทันที โดยเฉพาะถ้ามีอาการปวดศีรษะรุนแรง เจ็บหน้าอก เหนื่อย พูดไม่ชัด แขนขาอ่อนแรง',
+          other: 'ℹ️ กรุณาตรวจซ้ำในท่าที่ถูกต้อง พัก 5 นาที และพิจารณาปรึกษาแพทย์หากมีอาการ'
+        };
+        return map[category.level] || '';
+      }
+
+      // ========== UI ==========
+      refreshUI(showLatest = false) {
+        this.displayStats();
+        this.displayHistory();
+        this.drawSparkline();
+        if (showLatest && this.readings[0]) this.displayCurrentReading(this.readings[0]);
+        if (!showLatest && this.readings[0]) this.displayCurrentReading(this.readings[0]);
+      }
+
+      displayCurrentReading(reading) {
+        const container = document.getElementById('currentReading');
+        const display = document.getElementById('readingDisplay');
+        const date = new Date(reading.date);
+        const advice = this.getAdvice(reading.category);
+
+        display.innerHTML = `
+          <div class="border-l-4 ${this._borderFromBadge(reading.category.badge)} pl-4">
+            <div class="flex justify-between items-start mb-2">
+              <div>
+                <div class="text-2xl font-bold text-gray-800">${reading.systolic}/${reading.diastolic} mmHg</div>
+                ${reading.pulse ? `<div class="text-gray-600">💓 ${reading.pulse} ครั้ง/นาที</div>` : ''}
+              </div>
+              <span class="px-3 py-1 rounded-full text-sm font-medium ${reading.category.bg} ${reading.category.color}">
+                ${reading.category.name}
+              </span>
+            </div>
+            <div class="text-sm text-gray-500 mb-3">
+              📅 ${date.toLocaleDateString(LOCALE)} เวลา ${date.toLocaleTimeString(LOCALE,{hour:'2-digit',minute:'2-digit'})}
+            </div>
+            ${reading.notes ? `<div class="text-gray-700 mb-3">📝 ${this._escape(reading.notes)}</div>` : ''}
+            <div class="bg-gray-50 p-3 rounded-lg">
+              <div class="font-medium text-gray-800 mb-1">คำแนะนำ:</div>
+              <div class="text-gray-700">${advice}</div>
+            </div>
+          </div>
+        `;
+        container.classList.remove('hidden');
+      }
+
+      displayHistory() {
+        const container = document.getElementById('historyList');
+        if (this.readings.length === 0) {
+          container.innerHTML = '<p class="text-gray-500 text-center py-8">ยังไม่มีข้อมูล</p>';
+          document.getElementById('statsBar').classList.add('hidden');
+          return;
+        }
+        container.innerHTML = this.readings.map(r => {
+          const date = new Date(r.date);
+          return `
+            <div class="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition duration-200">
+              <div class="flex justify-between items-start mb-2">
+                <div class="font-semibold text-gray-800">${r.systolic}/${r.diastolic} mmHg</div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-1 rounded text-xs font-medium ${r.category.bg} ${r.category.color}">
+                    ${r.category.name}
+                  </span>
+                  <button aria-label="ลบรายการ" data-id="${r.id}"
+                    class="deleteBtn text-xs text-red-600 hover:text-red-700 hover:underline">ลบ</button>
+                </div>
+              </div>
+              <div class="text-sm text-gray-500">
+                📅 ${date.toLocaleDateString(LOCALE)} ${date.toLocaleTimeString(LOCALE,{hour:'2-digit',minute:'2-digit'})}
+              </div>
+              ${r.pulse ? `<div class="text-sm text-gray-600">💓 ${r.pulse} ครั้ง/นาที</div>` : ''}
+              ${r.notes ? `<div class="text-sm text-gray-700 mt-1">📝 ${this._escape(r.notes)}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        // bind delete buttons
+        container.querySelectorAll('.deleteBtn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const id = parseInt(e.currentTarget.getAttribute('data-id'));
+            this.deleteReading(id);
+          });
+        });
+
+        document.getElementById('statsBar').classList.remove('hidden');
+      }
+
+      displayStats() {
+        const count30 = this.readings.length;
+        document.getElementById('count30').textContent = count30;
+
+        const last7 = this._subsetDays(7);
+        if (last7.length === 0) {
+          document.getElementById('avg7d').textContent = '–';
+          document.getElementById('trendTxt').textContent = '–';
+          return;
+        }
+        const avgS = Math.round(last7.reduce((a,b)=>a+b.systolic,0)/last7.length);
+        const avgD = Math.round(last7.reduce((a,b)=>a+b.diastolic,0)/last7.length);
+        document.getElementById('avg7d').textContent = `${avgS}/${avgD}`;
+
+        // แนวโน้ม: เปรียบเทียบค่าเฉลี่ย 3 วันล่าสุด vs 3 วันก่อนหน้า
+        const recent = this._subsetDays(3);
+        const prev = this._subsetRange(4, 6); // วันที่ -4 ถึง -6 (โดยประมาณ)
+        if (recent.length >= 2 && prev.length >= 2) {
+          const rS = recent.reduce((a,b)=>a+b.systolic,0)/recent.length;
+          const rD = recent.reduce((a,b)=>a+b.diastolic,0)/recent.length;
+          const pS = prev.reduce((a,b)=>a+b.systolic,0)/prev.length;
+          const pD = prev.reduce((a,b)=>a+b.diastolic,0)/prev.length;
+          const deltaS = rS - pS;
+          const deltaD = rD - pD;
+          const arrow = (deltaS <= -2 && deltaD <= -2) ? '⬇️ ดีขึ้น' :
+                        (deltaS >= 2 && deltaD >= 2) ? '⬆️ แย่ลง' : '➡️ ทรงตัว';
+          document.getElementById('trendTxt').textContent = `${arrow}`;
+        } else {
+          document.getElementById('trendTxt').textContent = '–';
+        }
+      }
+
+      drawSparkline() {
+        const el = document.getElementById('sparkline');
+        if (this.readings.length < 2) { el.innerHTML = ''; return; }
+
+        // เตรียมข้อมูล 30 วัน (ล่าสุดไปเก่าสุด)
+        const pts = [...this.readings].reverse().map(r => ({ s: r.systolic, d: r.diastolic }));
+        const w = Math.min(700, el.clientWidth || 700);
+        const h = 80;
+        const pad = 6;
+
+        const sVals = pts.map(p=>p.s), dVals = pts.map(p=>p.d);
+        const minV = Math.min(Math.min(...sVals), Math.min(...dVals)) - 5;
+        const maxV = Math.max(Math.max(...sVals), Math.max(...dVals)) + 5;
+
+        const x = i => pad + (i*(w-2*pad))/(pts.length-1);
+        const y = v => pad + (h-2*pad) * (1 - (v - minV)/(maxV - minV));
+
+        const pathFrom = (arr, key) => arr.map((p,i)=>`${i===0?'M':'L'}${x(i)},${y(p[key])}`).join(' ');
+
+        const sPath = pathFrom(pts,'s');
+        const dPath = pathFrom(pts,'d');
+
+        el.innerHTML = `
+          <svg width="${w}" height="${h}" class="w-full">
+            <path d="${sPath}" fill="none" stroke-width="2" stroke="currentColor"></path>
+            <path d="${dPath}" fill="none" stroke-width="2" stroke="currentColor" opacity="0.5"></path>
+            <text x="${w-pad}" y="${y(pts[pts.length-1].s)-4}" text-anchor="end" font-size="10">บน</text>
+            <text x="${w-pad}" y="${y(pts[pts.length-1].d)+12}" text-anchor="end" font-size="10">ล่าง</text>
+          </svg>
+        `;
+      }
+
+      deleteReading(id) {
+        if (!confirm('ยืนยันลบรายการนี้?')) return;
+        this.readings = this.readings.filter(r => r.id !== id);
+        this.saveReadings();
+        this.refreshUI();
+      }
+
+      clearAll() {
+        if (!this.readings.length) return;
+        if (!confirm('ลบประวัติทั้งหมดใน 30 วันล่าสุด?')) return;
+        this.readings = [];
+        this.saveReadings();
+        this.refreshUI();
+      }
+
+      exportCSV() {
+        if (this.readings.length === 0) return;
+        const header = ['date','systolic','diastolic','pulse','category','notes'];
+        const rows = this.readings.map(r => ([
+          new Date(r.date).toLocaleString(LOCALE),
+          r.systolic,
+          r.diastolic,
+          r.pulse ?? '',
+          r.category?.name ?? '',
+          (r.notes || '').replace(/\r?\n/g,' ')
+        ]));
+        const csv = [header, ...rows].map(row =>
+          row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')
+        ).join('\n');
+
+        const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `bp_30days_${new Date().toISOString().slice(0,10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      // ========== Helpers ==========
+      _daysAgo(n){ const d=new Date(); d.setDate(d.getDate()-n); d.setHours(0,0,0,0); return d; }
+      _subsetDays(n){
+        const cut = this._daysAgo(n-1); // รวมวันนี้
+        return this.readings.filter(r => new Date(r.date) >= cut);
+      }
+      _subsetRange(fromDaysAgo, toDaysAgo){
+        const start = this._daysAgo(toDaysAgo);
+        const end = this._daysAgo(fromDaysAgo-1);
+        return this.readings.filter(r => new Date(r.date) >= start && new Date(r.date) <= end);
+      }
+      _escape(s){ return s.replace(/[&<>"']/g,m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;' }[m])); }
+      _borderFromBadge(b){ return b?.replace('border-','border-l-') || 'border-l-blue-500'; }
+    }
+
+    // Init
+    document.addEventListener('DOMContentLoaded', () => {
+      new BloodPressureTracker();
+    });
+  </script>
+</body>
+</html>
